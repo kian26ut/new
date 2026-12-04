@@ -54,7 +54,6 @@ function setup() {
   // Runs once when the game starts
   createCanvas(360, 776); // Creates the game canvas
   createPlatforms(); // Creates the platforms
-  textFont("Arial Rounded MT Bold"); // Sets a rounded font
 }
 
 // Finds the world that matches the current score
@@ -75,14 +74,14 @@ function createPlatform(x, y) {
   let theme = getTheme();
 
   if (theme.name === "Hell" && random() < 0.35) {
-    return new BreakingPlatform(x, y, 70, 10, breakingPlatformImage);
+    return new BreakingPlatform(x, y, 70, 15, breakingPlatformImage);
   }
 
   if (theme.name === "Sky" && random() < 0.35) {
-    return new MovingPlatform(x, y, 70, 10, movingPlatformImage);
+    return new MovingPlatform(x, y, 70, 15, movingPlatformImage);
   }
 
-  return new Platform(x, y, 70, 10, theme.platform); // The world's own normal platform
+  return new Platform(x, y, 70, 15, theme.platform); // The world's own normal platform
 }
 
 // Creates the starting platforms
@@ -105,15 +104,6 @@ function draw() {
     drawStartScreen();
   } else if (gameState === "playing") {
     player.characterImage = theme.character; // Uses the world's character
-
-    if (theme.name === "Space") {
-      // Checks if the world is Space
-      player.width = 38; // Alien width
-      player.height = 42; // Alien height
-    } else {
-      player.width = 45; // Other characters' width
-      player.height = 45; // Other characters' height
-    }
 
     let previousBottom = player.yPos + player.height; // Saves previous foot position
 
@@ -161,7 +151,6 @@ function draw() {
         // land() decides if we bounce (a broken platform says no)
         if (platform.land() === true) {
           player.yPos = platform.yPos - player.height; // Places player on platform
-          player.squishFrames = 8; // Squishes the character for 8 frames
           player.speedY = -12; // Makes player jump again
 
           // SCORE: one point per platform, only the first time we land on it
@@ -177,7 +166,7 @@ function draw() {
 
     // Shows the score (top left) and the world name (top right)
     fill(255);
-    textSize(15);
+    textSize(20);
     textAlign(LEFT, TOP);
     text("Score: " + score, 15, 15);
     textAlign(RIGHT, TOP);
@@ -200,7 +189,7 @@ function drawStartScreen() {
   textAlign(CENTER, CENTER); // Centers text
   textSize(32); // Text size
   text("Doodle Jump", width / 2, 250); // Game title
-  drawButton("START"); // Start button
+  drawButton("Start"); // Start button
 }
 
 function drawGameOverScreen() {
@@ -209,7 +198,7 @@ function drawGameOverScreen() {
   textSize(32); // Text size
   text("Game Over", width / 2, 250); // Game over message
 
-  textSize(20); // Smaller text for the scores
+  textSize(22); // Smaller text for the scores
   text("Score: " + score, width / 2, 300); // This round's score
   text("Best: " + bestScore, width / 2, 330); // Personal best
 
@@ -270,69 +259,38 @@ class MovingPlatform extends Platform {
 }
 
 // A platform that breaks after being jumped on once (used in the Hell world)
-
 class BreakingPlatform extends Platform {
-  // Creates a breakable platform
-
   constructor(x, y, width, height, img) {
-    super(x, y, width, height, img); // Uses the normal platform settings
-    this.breakImage = img; // Stores the breaking platform image
-    this.broken = false; // Platform starts unbroken
-    this.breakFrames = 0; // Counts animation frames
+    super(x, y, width, height, img); // Sets up everything a normal platform has
+    this.broken = false; // Starts in one piece
+    this.canBreak = true; // Only breaks while we are in Hell
   }
 
+  // In Hell it keeps its breaking look.
+  // In other worlds it turns into a normal platform.
   setTheme(theme) {
-    // Keeps the breaking platform image
+    if (theme.name !== "Hell") {
+      this.img = theme.platform; // Looks like a normal platform
+      this.canBreak = false; // And stops breaking
+    }
   }
 
+  // Only draws the platform if it isn't broken
   draw() {
-    // Draws the platform
-
     if (this.broken === false) {
-      // Platform is not broken
-      super.draw(); // Draws the whole platform
-    } else if (this.breakFrames < 25) {
-      // Plays breaking animation
-
-      let halfWidth = this.width / 2; // Half the platform width
-      let imageHalf = this.breakImage.width / 2; // Half the image width
-      let fall = this.breakFrames * 2; // Makes pieces fall down
-
-      image(
-        this.breakImage,
-        this.xPos - this.breakFrames,
-        this.yPos + fall,
-        halfWidth,
-        this.height,
-        0,
-        0,
-        imageHalf,
-        this.breakImage.height,
-      ); // Draws the left half moving left and down
-
-      image(
-        this.breakImage,
-        this.xPos + halfWidth + this.breakFrames,
-        this.yPos + fall,
-        halfWidth,
-        this.height,
-        imageHalf,
-        0,
-        imageHalf,
-        this.breakImage.height,
-      ); // Draws the right half moving right and down
-
-      this.breakFrames++; // Advances the animation
+      super.draw(); // Uses the normal platform's draw method
     }
   }
 
+  // The first landing gives a bounce and breaks the platform (only in Hell).
+  // After that, the player falls straight through.
   land() {
-    // Runs when the player lands
     if (this.broken === true) {
-      return false; // Cannot bounce again
+      return false;
     }
-
-    this.broken = true; // Breaks the platform
-    return true; // Allows one final bounce
+    if (this.canBreak === true) {
+      this.broken = true;
+    }
+    return true;
   }
 }
