@@ -308,7 +308,7 @@ class BreakingPlatform extends Platform {
 /*
 //## Use of AI
 
-//We used Claude (an AI assistant) throughout this project. A large part of the
+//We used Claude and ChatGPT(AI assistants) throughout this project. A large part of the
 code was written with help from AI, and we want to be open about how we worked.
 
 
