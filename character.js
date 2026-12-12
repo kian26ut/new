@@ -26,12 +26,14 @@ export default class Character {
       this.xPos += 3; // Moves right
     }
 
-    if (this.xPos < 0) {
-      this.xPos = 0; // Stops at left edge
+    if (this.xPos > width) {
+      // Checks if player exits right
+      this.xPos = -this.width; // Reappears on the left
     }
 
-    if (this.xPos + this.width > width) {
-      this.xPos = width - this.width; // Stops at right edge
+    if (this.xPos + this.width < 0) {
+      // Checks if player exits left
+      this.xPos = width; // Reappears on the right
     }
 
     this.yPos += this.speedY; // Moves the character vertically
