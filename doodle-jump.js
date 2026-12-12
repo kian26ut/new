@@ -105,19 +105,16 @@ function draw() {
   } else if (gameState === "playing") {
     player.characterImage = theme.character; // Uses the world's character
 
-if (theme.name === "Space") {
-    player.width = 36; // Alien width
-    player.height = 43; // Alien height
-
-} else if (theme.name === "Hell") {
-    player.width = 38; // Devil width
-    player.height = 40; // Devil height
-
-} else if (theme.name === "Sky") {
-    player.width = 52; // Angel width including wings
-    player.height = 52; // Angel height including halo
-}
-
+    if (theme.name === "Space") {
+      player.width = 36; // Alien width
+      player.height = 43; // Alien height
+    } else if (theme.name === "Hell") {
+      player.width = 38; // Devil width
+      player.height = 40; // Devil height
+    } else if (theme.name === "Sky") {
+      player.width = 52; // Angel width including wings
+      player.height = 52; // Angel height including halo
+    }
 
     let previousBottom = player.yPos + player.height; // Saves previous foot position
 
