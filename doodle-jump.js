@@ -305,3 +305,33 @@ class BreakingPlatform extends Platform {
     return true;
   }
 }
+/*
+//## Use of AI
+
+//We used Claude (an AI assistant) throughout this project. A large part of the
+code was written with help from AI, and we want to be open about how we worked.
+
+
+### What we did ourselves
+- Came up with the game concept and the three worlds: Space, Hell and Sky.
+- Designed all graphics in Illustrator: backgrounds, characters and platforms.
+- Decided which features the game should have, for example one point per
+  platform, a personal best, different platform types per worldand a breaking animation.
+- Tested the game and adjusted it, for example sizes, speeds and how many
+  platforms you need for each world.
+- Set up and managed the GitHub repository.
+
+### How we used AI
+- To understand how to structure a p5.js game with classes, game states and
+  the draw loop.
+- To write code for features we had planned, one step at a time.
+- To find and fix errors, for example problems with images not loading and
+  with files importing each other.
+
+### How we made sure we understand the code
+- We asked the AI to explain the code part by part, and asked follow-up
+  questions about anything we didn't understand.
+- We practised with quizzes on our own code: classes, constructors and `this`,
+  parameters versus properties, loops, conditionals and logical operators.
+
+  */
