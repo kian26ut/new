@@ -1,337 +1,470 @@
-import Platform from "./platform.js"; // Normal platform
-import Character from "./character.js"; // The player's character
+// ========================================
+// 1. IMPORTS
+// ========================================
 
-let themes = []; // The three worlds: Space, Hell and Sky
-let movingPlatformImage; // Moving platform image
-let breakingPlatformImage; // Breaking platform image
+import Platform from "./platform.js";
+import Character from "./character.js";
 
-let player; // Stores the player character
-let platforms = []; // Stores all platforms
-let score = 0; // Number of platforms landed on this round
-let bestScore = 0; // Personal best
+// ========================================
+// 2. GLOBAL VARIABLES
+// ========================================
 
-let gameState = "start"; // Current game state
+// Themes and images
+let themes = [];
+let movingPlatformImage;
+let breakingPlatformImage;
+
+// Player and platforms
+let player;
+let platforms = [];
+
+// Scores
+let score = 0;
+let bestScore = 0;
+
+// Current game state
+let gameState = "start";
 
 // Button position and size
-let buttonX = 105;
-let buttonY = 360;
-let buttonW = 150;
-let buttonH = 50;
+const buttonX = 105;
+const buttonY = 360;
+const buttonWidth = 150;
+const buttonHeight = 50;
 
+// ========================================
+// 3. PLATFORM CLASSES
+// ========================================
+
+// A platform that moves left and right in the Sky world
+class MovingPlatform extends Platform {
+  constructor(x, y, width, height, platformImage) {
+    super(x, y, width, height, platformImage);
+    this.speedX = 2;
+  }
+
+  // Keeps its own image when the world changes
+  setTheme(theme) {}
+
+  // Moves the platform horizontally
+  update() {
+    this.xPos += this.speedX;
+
+    // Changes direction at the canvas edges
+    if (this.xPos < 0 || this.xPos + this.width > width) {
+      this.speedX *= -1;
+    }
+  }
+}
+
+// A platform that breaks after being jumped on in the Hell world
+class BreakingPlatform extends Platform {
+  constructor(x, y, width, height, platformImage) {
+    super(x, y, width, height, platformImage);
+    this.broken = false;
+    this.canBreak = true;
+  }
+
+  // Turns into a normal platform outside the Hell world
+  setTheme(theme) {
+    if (theme.name !== "Hell") {
+      this.img = theme.platform;
+      this.canBreak = false;
+    }
+  }
+
+  // Only draws the platform if it is not broken
+  draw() {
+    if (this.broken === false) {
+      super.draw();
+    }
+  }
+
+  // Decides whether the player can bounce on the platform
+  land() {
+    if (this.broken === true) {
+      return false;
+    }
+
+    if (this.canBreak === true) {
+      this.broken = true;
+    }
+
+    return true;
+  }
+}
+
+// ========================================
+// 4. P5.JS LIFECYCLE
+// ========================================
+
+// Loads all images before the game starts
 function preload() {
-  // Loads all images before the game starts
   movingPlatformImage = loadImage("assets/doodlejump-platform-moving.png");
+
   breakingPlatformImage = loadImage("assets/doodlejump-platform-breaking.png");
 
-  // Each world has a name, the score where it starts,
-  // a background, a character and a normal platform image
+  // Each theme contains its name, starting score and images
   themes = [
     {
       name: "Space",
       startScore: 0,
       background: loadImage("assets/doodlejump-background-space.png"),
       character: loadImage("assets/doodlejump-character.png"),
-      platform: loadImage("assets/doodlejump-platform.png"), // Purple
+      platform: loadImage("assets/doodlejump-platform.png"),
     },
     {
       name: "Hell",
       startScore: 20,
       background: loadImage("assets/doodlejump-background-hell.png"),
       character: loadImage("assets/doodlejump-character-fire.png"),
-      platform: loadImage("assets/doodlejump-platform-hell.png"), // Orange
+      platform: loadImage("assets/doodlejump-platform-hell.png"),
     },
     {
       name: "Sky",
       startScore: 40,
       background: loadImage("assets/doodlejump-background-sky.png"),
       character: loadImage("assets/doodlejump-character-angel.png"),
-      platform: loadImage("assets/doodlejump-platform-sky.png"), // Dark blue
+      platform: loadImage("assets/doodlejump-platform-sky.png"),
     },
   ];
 }
 
+// Runs once when the game starts
 function setup() {
-  // Runs once when the game starts
-  createCanvas(360, 776); // Creates the game canvas
-  createPlatforms(); // Creates the platforms
+  createCanvas(360, 776);
+  createPlatforms();
 }
 
-// Finds the world that matches the current score
-function getTheme() {
-  let current = themes[0];
-
-  for (let i = 0; i < themes.length; i++) {
-    if (score >= themes[i].startScore) {
-      current = themes[i];
-    }
-  }
-
-  return current;
-}
-
-// Creates ONE platform. The type and image depend on which world we are in.
-function createPlatform(x, y) {
-  let theme = getTheme();
-
-  if (theme.name === "Hell" && random() < 0.35) {
-    return new BreakingPlatform(x, y, 70, 15, breakingPlatformImage);
-  }
-
-  if (theme.name === "Sky" && random() < 0.35) {
-    return new MovingPlatform(x, y, 70, 15, movingPlatformImage);
-  }
-
-  return new Platform(x, y, 70, 15, theme.platform); // The world's own normal platform
-}
-
-// Creates the starting platforms
-function createPlatforms() {
-  platforms = []; // Clears old platforms
-
-  for (let i = 0; i < 7; i++) {
-    let x = random(20, 240); // Random horizontal position
-    let y = 700 - i * 100; // Vertical position
-    platforms.push(createPlatform(x, y)); // Adds a platform
-  }
-}
-
+// Runs continuously and controls the game loop
 function draw() {
-  // Runs continuously
-  let theme = getTheme(); // The current world
-  image(theme.background, 0, 0, width, height); // Draws the world's background
+  const theme = getTheme();
+
+  // Draws the current world's background
+  image(theme.background, 0, 0, width, height);
 
   if (gameState === "start") {
     drawStartScreen();
   } else if (gameState === "playing") {
-    player.characterImage = theme.character; // Uses the world's character
+    // 1. Update the character's appearance
+    updateCharacterAppearance(theme);
 
-    if (theme.name === "Space") {
-      player.width = 36; // Alien width
-      player.height = 43; // Alien height
-    } else if (theme.name === "Hell") {
-      player.width = 38; // Devil width
-      player.height = 40; // Devil height
-    } else if (theme.name === "Sky") {
-      player.width = 52; // Angel width including wings
-      player.height = 52; // Angel height including halo
+    // 2. Save the previous foot position and move the character
+    const previousBottom = player.yPos + player.height;
+    player.move();
+
+    // 3. Scroll the game world
+    scrollWorld();
+
+    // 4. Replace platforms outside the screen
+    generatePlatforms();
+
+    // 5. Update platforms, check collisions and award points
+    updatePlatforms(theme, previousBottom);
+
+    // 6. Draw the character
+    player.draw();
+
+    // 7. Display the score and current world
+    drawScore(theme);
+
+    // 8. Check if the player has lost
+    checkGameOver();
+  } else if (gameState === "gameOver") {
+    drawGameOverScreen();
+  }
+}
+
+// ========================================
+// 5. GAME LOGIC
+// ========================================
+
+// Finds the theme that matches the current score
+function getTheme() {
+  let currentTheme = themes[0];
+
+  for (let i = 0; i < themes.length; i++) {
+    if (score >= themes[i].startScore) {
+      currentTheme = themes[i];
     }
+  }
 
-    let previousBottom = player.yPos + player.height; // Saves previous foot position
+  return currentTheme;
+}
 
-    player.move(); // Moves the character once per frame
+// Creates one platform based on the current world
+function createPlatform(x, y) {
+  const theme = getTheme();
 
-    // SCROLLING: if the player goes above the middle,
-    // keep the player there and move the platforms down instead
-    if (player.yPos < height / 2) {
-      let difference = height / 2 - player.yPos; // How far above the middle
-      player.yPos = height / 2; // Keeps the player at the middle
+  // 35% chance of a breaking platform in Hell
+  if (theme.name === "Hell" && random() < 0.35) {
+    return new BreakingPlatform(x, y, 70, 15, breakingPlatformImage);
+  }
 
-      for (let i = 0; i < platforms.length; i++) {
-        platforms[i].yPos += difference; // Moves every platform down
-      }
-    }
+  // 35% chance of a moving platform in Sky
+  if (theme.name === "Sky" && random() < 0.35) {
+    return new MovingPlatform(x, y, 70, 15, movingPlatformImage);
+  }
 
-    // NEW PLATFORMS: remove platforms below the screen
-    // and add a new one above the highest platform
-    for (let i = platforms.length - 1; i >= 0; i--) {
-      if (platforms[i].yPos > height) {
-        platforms.splice(i, 1); // Removes the platform from the array
+  // Creates a normal platform
+  return new Platform(x, y, 70, 15, theme.platform);
+}
 
-        let highest = platforms[platforms.length - 1]; // The last platform is the highest
-        let x = random(20, 240);
-        let y = highest.yPos - 100; // 100 pixels above the highest
-        platforms.push(createPlatform(x, y)); // Adds a new platform of the right type
-      }
-    }
+// Creates the starting platforms
+function createPlatforms() {
+  // Clears the old platforms
+  platforms = [];
 
+  for (let i = 0; i < 7; i++) {
+    const x = random(20, 240);
+    const y = 700 - i * 100;
+
+    platforms.push(createPlatform(x, y));
+  }
+}
+
+// Updates the character's image and size
+function updateCharacterAppearance(theme) {
+  player.characterImage = theme.character;
+
+  if (theme.name === "Space") {
+    player.width = 36;
+    player.height = 43;
+  } else if (theme.name === "Hell") {
+    player.width = 38;
+    player.height = 40;
+  } else if (theme.name === "Sky") {
+    player.width = 52;
+    player.height = 52;
+  }
+}
+
+// Scrolls the world when the character moves above the middle
+function scrollWorld() {
+  if (player.yPos < height / 2) {
+    // Calculates how far the world should scroll
+    const scrollDistance = height / 2 - player.yPos;
+
+    // Keeps the character at the middle of the canvas
+    player.yPos = height / 2;
+
+    // Moves all platforms down
     for (let i = 0; i < platforms.length; i++) {
-      // Checks all platforms
-      let platform = platforms[i]; // Gets current platform
+      platforms[i].yPos += scrollDistance;
+    }
+  }
+}
 
-      platform.setTheme(theme); // Gives the platform the current world's look
-      platform.update(); // Moves the platform (only moving platforms actually move)
-      platform.draw(); // Draws the platform
+// Removes old platforms and generates new ones
+function generatePlatforms() {
+  // Loops backwards to safely remove items from the array
+  for (let i = platforms.length - 1; i >= 0; i--) {
+    if (platforms[i].yPos > height) {
+      // Removes the platform below the canvas
+      platforms.splice(i, 1);
 
-      if (
-        player.speedY > 0 && // Player is falling
-        previousBottom <= platform.yPos && // Feet were above platform
-        player.yPos + player.height >= platform.yPos && // Feet reach platform
-        player.xPos + player.width > platform.xPos && // Checks left overlap
-        player.xPos < platform.xPos + platform.width // Checks right overlap
-      ) {
-        // land() decides if we bounce (a broken platform says no)
-        if (platform.land() === true) {
-          player.yPos = platform.yPos - player.height; // Places player on platform
-          player.speedY = -12; // Makes player jump again
+      // Finds the highest remaining platform
+      const highestPlatform = platforms[platforms.length - 1];
 
-          // SCORE: one point per platform, only the first time we land on it
-          if (platform.counted === false) {
-            score += 1;
-            platform.counted = true;
-          }
+      // Calculates the position of the new platform
+      const x = random(20, 240);
+      const y = highestPlatform.yPos - 100;
+
+      // Adds the new platform to the array
+      platforms.push(createPlatform(x, y));
+    }
+  }
+}
+
+// Updates platforms and checks player collisions
+function updatePlatforms(theme, previousBottom) {
+  for (let i = 0; i < platforms.length; i++) {
+    const platform = platforms[i];
+
+    // Updates the platform's appearance and movement
+    platform.setTheme(theme);
+    platform.update();
+    platform.draw();
+
+    // Checks whether the character lands on the platform
+    if (
+      player.speedY > 0 &&
+      previousBottom <= platform.yPos &&
+      player.yPos + player.height >= platform.yPos &&
+      player.xPos + player.width > platform.xPos &&
+      player.xPos < platform.xPos + platform.width
+    ) {
+      // Checks whether the platform allows the player to bounce
+      if (platform.land() === true) {
+        // Places the character on top of the platform
+        player.yPos = platform.yPos - player.height;
+
+        // Makes the character jump again
+        player.speedY = -12;
+
+        // Awards one point per platform
+        if (platform.counted === false) {
+          score += 1;
+          platform.counted = true;
         }
       }
     }
+  }
+}
 
-    player.draw(); // Draws the character
-
-    // Shows the score (top left) and the world name (top right)
-    fill(255);
-    textSize(20);
-    textAlign(LEFT, TOP);
-    text("Score: " + score, 15, 15);
-    textAlign(RIGHT, TOP);
-    text(theme.name, width - 15, 15);
-
-    if (player.yPos > height) {
-      // Checks if player falls below screen
-      if (score > bestScore) {
-        bestScore = score; // New personal best!
-      }
-      gameState = "gameOver"; // Ends the game
+// Checks whether the player has fallen below the screen
+function checkGameOver() {
+  if (player.yPos > height) {
+    // Updates the personal best
+    if (score > bestScore) {
+      bestScore = score;
     }
-  } else if (gameState === "gameOver") {
-    drawGameOverScreen(); // Shows game over screen
+
+    // Changes the game state
+    gameState = "gameOver";
   }
 }
 
+// ========================================
+// 6. USER INTERFACE
+// ========================================
+
+// Displays the current score and world
+function drawScore(theme) {
+  fill(255);
+  textSize(20);
+
+  // Score in the top-left corner
+  textAlign(LEFT, TOP);
+  text("Score: " + score, 15, 15);
+
+  // World name in the top-right corner
+  textAlign(RIGHT, TOP);
+  text(theme.name, width - 15, 15);
+}
+
+// Draws the start screen
 function drawStartScreen() {
-  fill(255); // White text
-  textAlign(CENTER, CENTER); // Centers text
-  textSize(32); // Text size
-  text("Doodle Jump", width / 2, 250); // Game title
-  drawButton("Start"); // Start button
+  fill(255);
+  textAlign(CENTER, CENTER);
+  textSize(32);
+
+  text("Doodle Jump", width / 2, 250);
+
+  drawButton("Start");
 }
 
+// Draws the game over screen
 function drawGameOverScreen() {
-  fill(255); // White text
-  textAlign(CENTER, CENTER); // Centers text
-  textSize(32); // Text size
-  text("Game Over", width / 2, 250); // Game over message
+  fill(255);
+  textAlign(CENTER, CENTER);
+  textSize(32);
 
-  textSize(22); // Smaller text for the scores
-  text("Score: " + score, width / 2, 300); // This round's score
-  text("Best: " + bestScore, width / 2, 330); // Personal best
+  text("Game Over", width / 2, 250);
 
-  drawButton("Play again"); // Restart button
+  textSize(22);
+  text("Score: " + score, width / 2, 300);
+  text("Best: " + bestScore, width / 2, 330);
+
+  drawButton("Play again");
 }
 
+// Draws a button with the given label
 function drawButton(label) {
-  fill(255, 200, 0); // Yellow button
-  rect(buttonX, buttonY, buttonW, buttonH, 10); // Button shape
-  fill(0); // Black text
-  textSize(20); // Text size
-  textAlign(CENTER, CENTER); // Centers the button text
-  text(label, buttonX + buttonW / 2, buttonY + buttonH / 2); // Button text
+  // Button background
+  fill(255, 200, 0);
+  rect(buttonX, buttonY, buttonWidth, buttonHeight, 10);
+
+  // Button text
+  fill(0);
+  textSize(20);
+  textAlign(CENTER, CENTER);
+
+  text(label, buttonX + buttonWidth / 2, buttonY + buttonHeight / 2);
 }
 
+// ========================================
+// 7. USER INPUT
+// ========================================
+
+// Runs when the player clicks the mouse
 function mousePressed() {
-  // Runs when mouse is clicked
-  let onButton =
+  // Checks if the mouse is inside the button
+  const onButton =
     mouseX > buttonX &&
-    mouseX < buttonX + buttonW &&
+    mouseX < buttonX + buttonWidth &&
     mouseY > buttonY &&
-    mouseY < buttonY + buttonH; // Checks if button is clicked
+    mouseY < buttonY + buttonHeight;
 
+  // Starts or restarts the game
   if (onButton && (gameState === "start" || gameState === "gameOver")) {
-    score = 0; // Resets the score FIRST, so we start in the Space world
-    createPlatforms(); // Creates new platforms
+    // Resets the score to start in the Space world
+    score = 0;
 
-    player = new Character(130, 600, 45, 45, themes[0].character); // Creates character
+    // Creates new starting platforms
+    createPlatforms();
 
-    gameState = "playing"; // Starts the game
+    // Creates a new character
+    player = new Character(130, 600, 45, 45, themes[0].character);
+
+    // Starts the game
+    gameState = "playing";
   }
 }
 
-// Connects p5.js functions to the game
+// ========================================
+// 8. P5.JS CONNECTIONS
+// ========================================
+
+// Connects the functions to p5.js
 window.preload = preload;
 window.setup = setup;
 window.draw = draw;
 window.mousePressed = mousePressed;
 
-// A platform that moves left and right (used in the Sky world)
-class MovingPlatform extends Platform {
-  constructor(x, y, width, height, img) {
-    super(x, y, width, height, img); // Sets up everything a normal platform has
-    this.speedX = 2; // Horizontal speed
-  }
+// ========================================
+// 9. USE OF AI
+// ========================================
 
-  // Keeps its own image no matter which world we are in
-  setTheme(theme) {}
-
-  // Moves the platform and turns it around at the canvas edges
-  update() {
-    this.xPos += this.speedX;
-
-    if (this.xPos < 0 || this.xPos + this.width > width) {
-      this.speedX *= -1; // Changes direction
-    }
-  }
-}
-
-// A platform that breaks after being jumped on once (used in the Hell world)
-class BreakingPlatform extends Platform {
-  constructor(x, y, width, height, img) {
-    super(x, y, width, height, img); // Sets up everything a normal platform has
-    this.broken = false; // Starts in one piece
-    this.canBreak = true; // Only breaks while we are in Hell
-  }
-
-  // In Hell it keeps its breaking look.
-  // In other worlds it turns into a normal platform.
-  setTheme(theme) {
-    if (theme.name !== "Hell") {
-      this.img = theme.platform; // Looks like a normal platform
-      this.canBreak = false; // And stops breaking
-    }
-  }
-
-  // Only draws the platform if it isn't broken
-  draw() {
-    if (this.broken === false) {
-      super.draw(); // Uses the normal platform's draw method
-    }
-  }
-
-  // The first landing gives a bounce and breaks the platform (only in Hell).
-  // After that, the player falls straight through.
-  land() {
-    if (this.broken === true) {
-      return false;
-    }
-    if (this.canBreak === true) {
-      this.broken = true;
-    }
-    return true;
-  }
-}
 /*
-//## Use of AI
 
-//We used Claude and ChatGPT(AI assistants) throughout this project. A large part of the
-code was written with help from AI, and we want to be open about how we worked.
+Use of AI
 
+We used Claude and ChatGPT (AI assistants) throughout this
+project. A large part of the code was written with help
+from AI, and we want to be open about how we worked.
 
-### What we did ourselves
-- Came up with the game concept and the three worlds: Space, Hell and Sky.
-- Designed all graphics in Illustrator: backgrounds, characters and platforms.
-- Decided which features the game should have, for example one point per
-  platform, a personal best, different platform types per worldand a breaking animation.
-- Tested the game and adjusted it, for example sizes, speeds and how many
-  platforms you need for each world.
+What we did ourselves:
+
+- Came up with the game concept and the three worlds:
+  Space, Hell and Sky.
+- Designed all graphics in Illustrator: backgrounds,
+  characters and platforms.
+- Decided which features the game should have, for example
+  one point per platform, a personal best, different platform
+  types per world and a breaking animation.
+- Tested the game and adjusted it, for example sizes,
+  speeds and how many platforms you need for each world.
 - Set up and managed the GitHub repository.
 
-### How we used AI
-- To understand how to structure a p5.js game with classes, game states and
-  the draw loop.
-- To write code for features we had planned, one step at a time.
-- To find and fix errors, for example problems with images not loading and
-  with files importing each other.
+How we used AI:
 
-### How we made sure we understand the code
-- We asked the AI to explain the code part by part, and asked follow-up
-  questions about anything we didn't understand.
-- We practised with quizzes on our own code: classes, constructors and `this`,
-  parameters versus properties, loops, conditionals and logical operators.
+- To understand how to structure a p5.js game with classes,
+  game states and the draw loop.
+- To write code for features we had planned, one step
+  at a time.
+- To find and fix errors, for example problems with images
+  not loading and with files importing each other.
+- To improve code readability, variable names and structure.
+- To refactor the draw function into smaller helper
+  functions while preserving the original game logic.
 
-  */
+How we made sure we understand the code:
+
+- We asked the AI to explain the code part by part,
+  and asked follow-up questions about anything we
+  didn't understand.
+- We practised with quizzes on our own code: classes,
+  constructors and this, parameters versus properties,
+  loops, conditionals and logical operators.
+
+*/
